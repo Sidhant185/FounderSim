@@ -1,0 +1,57 @@
+{
+  "team_members": {
+    "emp_01": {
+      "id": "emp_01",
+      "name": "Alice Developer",
+      "role": "developer",
+      "skill_level": 80,
+      "work_speed": 1.0,
+      "reliability": 0.9,
+      "personality_traits": ["Reliable", "Steady"],
+      "availability": "available",
+      "current_workload": 0.0
+    },
+    "emp_02": {
+      "id": "emp_02",
+      "name": "Bob Designer",
+      "role": "designer",
+      "skill_level": 75,
+      "work_speed": 1.1,
+      "reliability": 0.85,
+      "personality_traits": ["Creative"],
+      "availability": "available",
+      "current_workload": 0.0
+    }
+  },
+  "tasks": {
+    "task_01": {
+      "id": "task_01",
+      "name": "Design Logo Core UI",
+      "priority": "medium",
+      "deadline": 5,
+      "dependencies": [],
+      "impact": {"product_progress": 15.0, "customer_satisfaction": 0.1},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_02": {
+      "id": "task_02",
+      "name": "Setup Database Architecture",
+      "priority": "high",
+      "deadline": 7,
+      "dependencies": [],
+      "impact": {"product_progress": 20.0},
+      "status": "pending",
+      "assigned_to": null
+    }
+  },
+  "company_state": {
+    "budget": 50000.0,
+    "burn_rate": 1000.0,
+    "revenue": 0.0,
+    "product_progress": 0.0,
+    "customer_satisfaction": 1.0,
+    "team_morale": 1.0
+  },
+  "events": {}
+}

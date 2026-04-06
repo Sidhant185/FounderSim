@@ -1,0 +1,86 @@
+{
+  "team_members": {
+    "emp_01": {
+      "id": "emp_01",
+      "name": "Alice Developer",
+      "role": "developer",
+      "skill_level": 85,
+      "work_speed": 1.2,
+      "reliability": 0.95,
+      "personality_traits": ["Perfectionist"],
+      "availability": "available",
+      "current_workload": 0.0
+    },
+    "emp_02": {
+      "id": "emp_02",
+      "name": "Bob Designer",
+      "role": "designer",
+      "skill_level": 70,
+      "work_speed": 0.9,
+      "reliability": 0.8,
+      "personality_traits": ["Slow but Accurate"],
+      "availability": "available",
+      "current_workload": 0.0
+    },
+    "emp_03": {
+      "id": "emp_03",
+      "name": "Charlie Marketer",
+      "role": "marketer",
+      "skill_level": 60,
+      "work_speed": 1.5,
+      "reliability": 0.7,
+      "personality_traits": ["Fast but Careless"],
+      "availability": "available",
+      "current_workload": 0.0
+    }
+  },
+  "tasks": {
+    "task_01": {
+      "id": "task_01",
+      "name": "Design Mobile App UI",
+      "priority": "high",
+      "deadline": 4,
+      "dependencies": [],
+      "impact": {"product_progress": 10.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_02": {
+      "id": "task_02",
+      "name": "Implement Frontend Logic",
+      "priority": "critical",
+      "deadline": 10,
+      "dependencies": ["task_01"],
+      "impact": {"product_progress": 20.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_03": {
+      "id": "task_03",
+      "name": "Launch Facebook Ad Campaign",
+      "priority": "medium",
+      "deadline": 14,
+      "dependencies": [],
+      "impact": {"revenue": 5000.0, "customer_satisfaction": 0.1},
+      "status": "pending",
+      "assigned_to": null
+    }
+  },
+  "company_state": {
+    "budget": 25000.0,
+    "burn_rate": 2000.0,
+    "revenue": 1000.0,
+    "product_progress": 15.0,
+    "customer_satisfaction": 0.85,
+    "team_morale": 0.8
+  },
+  "events": {
+    "evt_01": {
+      "id": "evt_01",
+      "type": "team_absence",
+      "description": "Bob Designer has requested 2 days of sick leave.",
+      "severity": "medium",
+      "impact_on_state": {"team_members.emp_02.availability": "unavailable"}
+    }
+  }
+}

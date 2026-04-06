@@ -1,0 +1,125 @@
+{
+  "team_members": {
+    "emp_01": {
+      "id": "emp_01",
+      "name": "Alice Lead Dev",
+      "role": "developer",
+      "skill_level": 95,
+      "work_speed": 1.5,
+      "reliability": 0.98,
+      "personality_traits": ["Prone to Burnout", "Overachiever"],
+      "availability": "overloaded",
+      "current_workload": 1.2
+    },
+    "emp_02": {
+      "id": "emp_02",
+      "name": "Dan Junior Dev",
+      "role": "developer",
+      "skill_level": 40,
+      "work_speed": 0.8,
+      "reliability": 0.6,
+      "personality_traits": ["Needs Supervision"],
+      "availability": "available",
+      "current_workload": 0.0
+    },
+    "emp_03": {
+      "id": "emp_03",
+      "name": "Bob Designer",
+      "role": "designer",
+      "skill_level": 85,
+      "work_speed": 1.0,
+      "reliability": 0.9,
+      "personality_traits": ["Stubborn"],
+      "availability": "available",
+      "current_workload": 0.5
+    },
+    "emp_04": {
+      "id": "emp_04",
+      "name": "Eve Support",
+      "role": "support",
+      "skill_level": 75,
+      "work_speed": 1.2,
+      "reliability": 0.85,
+      "personality_traits": ["Resilient"],
+      "availability": "available",
+      "current_workload": 0.0
+    },
+    "emp_05": {
+      "id": "emp_05",
+      "name": "Charlie Sales",
+      "role": "salesperson",
+      "skill_level": 80,
+      "work_speed": 1.1,
+      "reliability": 0.8,
+      "personality_traits": ["Aggressive"],
+      "availability": "available",
+      "current_workload": 0.0
+    }
+  },
+  "tasks": {
+    "task_01": {
+      "id": "task_01",
+      "name": "Fix Critical Production Bug",
+      "priority": "critical",
+      "deadline": 2,
+      "dependencies": [],
+      "impact": {"customer_satisfaction": 0.2, "product_progress": 5.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_02": {
+      "id": "task_02",
+      "name": "Finalize Payment Gateway",
+      "priority": "high",
+      "deadline": 5,
+      "dependencies": ["task_01"],
+      "impact": {"revenue": 10000.0, "product_progress": 15.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_03": {
+      "id": "task_03",
+      "name": "Close Enterprise Client",
+      "priority": "high",
+      "deadline": 7,
+      "dependencies": ["task_02"],
+      "impact": {"revenue": 20000.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_04": {
+      "id": "task_04",
+      "name": "Redesign Onboarding Flow",
+      "priority": "medium",
+      "deadline": 10,
+      "dependencies": [],
+      "impact": {"product_progress": 10.0, "customer_satisfaction": 0.1},
+      "status": "blocked",
+      "assigned_to": null
+    }
+  },
+  "company_state": {
+    "budget": 12000.0,
+    "burn_rate": 4500.0,
+    "revenue": 2000.0,
+    "product_progress": 65.0,
+    "customer_satisfaction": 0.6,
+    "team_morale": 0.4
+  },
+  "events": {
+    "evt_01": {
+      "id": "evt_01",
+      "type": "server_crash",
+      "description": "Production database is down. Immediate action required.",
+      "severity": "critical",
+      "impact_on_state": {"company_state.customer_satisfaction": -0.15, "company_state.revenue": -1000}
+    },
+    "evt_02": {
+      "id": "evt_02",
+      "type": "client_demand",
+      "description": "Enterprise client threatening to churn unless payment gateway is live in 3 days.",
+      "severity": "high",
+      "impact_on_state": {"tasks.task_02.deadline": 3}
+    }
+  }
+}
