@@ -9,6 +9,7 @@ from foundersim.state import (
 )
 from foundersim.action import Action
 from foundersim.reward import apply_action_effects, calculate_step_reward
+from foundersim.events import generate_daily_event, apply_event_effects
 
 class FounderSimEnv:
     """
@@ -117,19 +118,25 @@ class FounderSimEnv:
         # Isolate previous state to mathematically calculate delta shifts over execution sequence
         prev_state = copy.deepcopy(self._state)
         
-        # 1. Inject Agent's operational physical consequences directly to environment loop
+        # 1. Determine external deterministic chaotic interference prior to action processing
+        active_event = generate_daily_event(self._state)
+        if active_event:
+            self._state.events[active_event.id] = active_event
+            self._state = apply_event_effects(self._state, active_event)
+        
+        # 2. Inject Agent's operational physical consequences directly to environment loop
         self._state = apply_action_effects(self._state, action)
         
         # Burn rate physically truncates capital payload constantly
         self._state.company_state.budget -= self._state.company_state.burn_rate
         
-        # 2. Advance time 
+        # 3. Advance time 
         self._state.current_day += 1
         
-        # 3. Assess chronological step reward constraints cleanly off previous parameters mapping
+        # 4. Assess chronological step reward constraints cleanly off previous parameters mapping
         reward = calculate_step_reward(prev_state, self._state)
         
-        # 4. Trigger Binary terminal conditions preventing mathematically broken trajectories
+        # 5. Trigger Binary terminal conditions preventing mathematically broken trajectories
         done = False
         termination_status = "running"
         
@@ -142,7 +149,8 @@ class FounderSimEnv:
             
         info = {
             "current_day": self._state.current_day,
-            "status": termination_status
+            "status": termination_status,
+            "event": active_event.type if active_event else None
         }
         
         return self._get_observation(), float(reward), done, info
