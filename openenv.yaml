@@ -1,0 +1,14 @@
+name: foundersim
+version: "1.0.0"
+description: "AI CEO Benchmark: Build a unicorn or go bankrupt"
+tasks:
+  - name: easy
+    description: "Gentle start with generous runway"
+  - name: medium
+    description: "Moderate pressure with dependencies"
+  - name: hard
+    description: "Dynamic mode: survive until unicorn or bankruptcy"
+interface:
+  type: text
+  observation: json
+  action: json
