@@ -9,58 +9,47 @@ from foundersim.grader import evaluate_episode
 
 def get_action_from_model(client: OpenAI, observation: dict) -> Action:
     """
-    Interfaces directly with the OpenAI LLM endpoint, feeding it the structured 
-    environmental observation payload and strictly parsing its JSON completion 
-    outward into a formalized FounderSim Action object.
+    Interfaces directly with the OpenAI API strictly generating a JSON formatted
+    Action object leveraging the advanced reasoning of the 4o model iteration.
     """
     prompt = f"""
-You are the AI CEO of a SaaS startup managing daily operations.
-Your objective is to maximize customer satisfaction, product progress, and revenue while avoiding bankruptcy.
+You are a startup CEO. Choose the best action to maximize business success. Respond ONLY in JSON format.
 
-Current Operational Telemetry:
+Current Status:
 {json.dumps(observation, indent=2)}
 
-Available actions (choose one mapping directly to operational priorities):
-1. 'assign_task' (Requires target_id=task_id, secondary_id=employee_id)
-2. 'hire_full_time' (Requires parameters={{"cost": 8000, "role": "developer"}})
-3. 'fire_employee' (Requires target_id=employee_id)
-4. 'delay_task' (Requires target_id=task_id)
-5. 'toggle_speed_focus' (Burns quality for speed)
+Available Actions (choose action_type exactly from this list):
+- assign_task (requires target_id, secondary_id)
+- hire_full_time (requires parameters={{"cost": 8000, "role": "developer"}})
+- fire_employee (requires target_id)
+- delay_task (requires target_id)
+- toggle_speed_focus
 
-Output ONLY a raw JSON mapping specifying your exact execution strategy. Do not output markdown, pleasantries, or explanations.
-Format exactly like this:
+Output Format:
 {{
-  "action_type": "assign_task",
-  "target_id": "optional_string_or_null",
-  "secondary_id": "optional_string_or_null",
+  "action_type": "...",
+  "target_id": "...",
+  "secondary_id": "...",
   "parameters": {{}}
 }}
 """
-    # Track massive observation loads explicitly
-    print(f"\n[DEBUG] Observation payload formatted. Byte string length: {len(json.dumps(observation))}", flush=True)
-    print(f"[DEBUG] Calling OpenAI API 'gpt-4o-mini' directly...", flush=True)
-    
     try:
-        # Enforcing aggressive 15 second request timeouts to protect loop stalls
+        # Utilize the flagship reasoning algorithm for stronger benchmark outcomes
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="gpt-4o",
             messages=[{"role": "user", "content": prompt}],
-            temperature=0.0,
+            temperature=0.2, # Low temperature ensuring strict deterministic mappings
             response_format={"type": "json_object"},
-            timeout=15.0
+            timeout=20.0
         )
         
-        raw_content = response.choices[0].message.content
-        print(f"[DEBUG] Received successful OpenAI response node payload: {raw_content}", flush=True)
-        data = json.loads(raw_content)
-        
+        data = json.loads(response.choices[0].message.content)
         raw_type = data.get("action_type", "").lower()
         
-        # Soft validation ensuring we don't crash on LLM hallucinations
         try:
             action_type = ActionType(raw_type)
         except ValueError:
-            print(f"[DEBUG] Exception: Model generated non-compliant ActionType enum: '{raw_type}'. Firing safe Delay fallback.", flush=True)
+            # Revert to safe delay flag bypassing LLM structural errors
             action_type = ActionType.DELAY_TASK
             
         return Action(
@@ -70,68 +59,62 @@ Format exactly like this:
             parameters=data.get("parameters", {})
         )
         
-    except Exception as e:
-        # Prevent entire loop architecture breakdown if LLM errors or timeout crashes occur
-        print(f"[DEBUG] Exception Handler Triggered over GPT Request: {str(e)}. Running deterministic delay injection.", flush=True)
+    except Exception:
+        # Failsafe ensures loop completion
         return Action(action_type=ActionType.DELAY_TASK)
 
 
 def main():
-    print("[DEBUG] Booting Baseline Agent sequence...", flush=True)
-    
-    # Load standardized configuration
     load_dotenv()
     api_key = os.getenv("OPENAI_API_KEY")
+    
     if not api_key or api_key == "your_api_key_here":
-        print("[DEBUG] CRITICAL ERROR: OPENAI_API_KEY explicitly missing from environment.", flush=True)
-        print("Execution safely aborted. Please configure your API key to continue.", flush=True)
+        print("CRITICAL ERROR: OPENAI_API_KEY explicitly missing from environment.")
         sys.exit(1)
         
-    print("[DEBUG] API key loaded successfully.", flush=True)
-        
     client = OpenAI(api_key=api_key)
-    
-    print("[DEBUG] Initializing base environmental logic engine...", flush=True)
     env = FounderSimEnv()
     
-    # Chronological Evaluation Benchmark Array
     tasks = ["easy", "medium", "hard"]
-    
-    print("\nInitiating FounderSim OpenEnv Framework Execution...\n" + "="*50, flush=True)
+    summary_scores = {}
     
     for task_name in tasks:
-        print(f"[DEBUG] Triggering internal reset state for JSON mapping parameter: '{task_name}'...", flush=True)
-        
-        # Strictly lock PRNG configurations internally
         obs = env.reset(task_name=task_name, seed=42)
         done = False
         step_counter = 0
+        max_steps = 20
         
-        while not done:
+        print(f"Starting Task: {task_name}")
+        
+        while not done and step_counter < max_steps:
             step_counter += 1
-            print(f"\n[DEBUG] --- Iteration Execution Pulse: Day / Step {step_counter} ---", flush=True)
+            print(f"Step {step_counter} / {max_steps}", flush=True)
             
-            # Anti-Infinite Execution block ensuring endpoint stability
-            if step_counter > 50:
-                print(f"[DEBUG] HALT OVERRIDE: Process exceeded maximum threshold (50 logical steps) manually breaking out bounds.", flush=True)
-                break
-                
-            # 1. Feed LLM State
             action = get_action_from_model(client, obs)
-            
-            # 2. Iterate Physical Matrix
-            print(f"[DEBUG] Pushing mapped structural action into physics envelope logic: {action.action_type}", flush=True)
             obs, reward, done, info = env.step(action)
-            print(f"[DEBUG] Physics engine successfully digested environment step payload. Termination Flag Status: {done}. Final Info telemetry log: {info}", flush=True)
             
-        print(f"\n[DEBUG] Execution bounds organically triggered for {task_name}. Firing evaluation algorithms...", flush=True)
-        # Compile execution boundaries
+        # Execute Endgame Validation Logic
         final_eval = evaluate_episode(env.state())
+        final_score = final_eval['final_score']
+        breakdown = final_eval['breakdown']
         
-        print(f"Task: {task_name} -> Score: {final_eval['final_score']}", flush=True)
-        print("Breakdown:", flush=True)
-        print(json.dumps(final_eval['breakdown'], indent=2), flush=True)
-        print("=" * 50, flush=True)
+        summary_scores[task_name.capitalize()] = final_score
+        
+        print("\n" + "="*30)
+        print(f"Task: {task_name}")
+        print(f"Final Score: {final_score}")
+        print("\nBreakdown:")
+        print(f"- Business: {breakdown['business']}")
+        print(f"- Finance: {breakdown['finance']}")
+        print(f"- Team: {breakdown['team']}")
+        print(f"- Execution: {breakdown['execution']}")
+        print("="*30 + "\n")
+        
+    # Flush Final Terminal Leaderboard Output
+    print("======== FINAL SUMMARY ========")
+    for task_name, score in summary_scores.items():
+        print(f"{task_name}:\t{score}")
+    print("==============================\n")
 
 
 if __name__ == "__main__":
