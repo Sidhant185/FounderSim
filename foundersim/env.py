@@ -11,6 +11,7 @@ from foundersim.action import Action
 from foundersim.reward import apply_action_effects, calculate_step_reward
 from foundersim.events import generate_daily_event, apply_event_effects
 from foundersim.memory import MemoryEntry, LongTermEntry
+from foundersim.analysis import DecisionMetrics, compute_play_style, compute_decision_quality
 
 # Phase thresholds
 PHASE_THRESHOLDS = {
@@ -31,6 +32,7 @@ class FounderSimEnv:
         self._state: StartupState = None
         self.history = []
         self._id_counter = 0
+        self.metrics = DecisionMetrics()
         self._base_path = os.path.dirname(os.path.abspath(__file__))
 
     def _next_id(self, prefix: str) -> str:
@@ -304,7 +306,34 @@ class FounderSimEnv:
         )
         self.history = []
         self._id_counter = 0
+        self.metrics = DecisionMetrics()
         return self._get_observation()
+
+    def _update_metrics(self, action: Action):
+        self.metrics.total_actions += 1
+        act = action.action_type.value
+        self.metrics.action_distribution[act] = self.metrics.action_distribution.get(act, 0) + 1
+        
+        if act in ("hire_full_time", "hire_freelancer"):
+            self.metrics.hires_made += 1
+        elif act == "fire_employee":
+            self.metrics.fires_made += 1
+        elif act == "allocate_budget":
+            dept = action.parameters.get("department", "general")
+            amt = action.parameters.get("amount", 0)
+            self.metrics.budget_spent[dept] = self.metrics.budget_spent.get(dept, 0) + amt
+
+        self.metrics.tasks_completed = sum(1 for t in self._state.tasks.values() if t.status == TaskStatus.COMPLETED)
+        self.metrics.tasks_missed_deadline = sum(1 for t in self._state.tasks.values() 
+                                                 if t.deadline and self._state.current_day > t.deadline and t.status != TaskStatus.COMPLETED)
+                                                 
+        healths = [e.health for e in self._state.team_members.values()]
+        mentals = [e.mental_state for e in self._state.team_members.values()]
+        self.metrics.avg_team_health = sum(healths) / len(healths) if healths else 1.0
+        self.metrics.avg_team_mental = sum(mentals) / len(mentals) if mentals else 1.0
+
+        self.metrics.play_style = compute_play_style(self.metrics)
+        self.metrics.decision_quality = compute_decision_quality(self.metrics, len(self._state.tasks))
 
     def step(self, action: Action) -> Tuple[Dict[str, Any], float, bool, Dict[str, Any]]:
         if not self._state:
@@ -342,6 +371,9 @@ class FounderSimEnv:
 
         # 8b. Update Memory
         self._update_memory(action, event, reward, prev_state)
+        
+        # 8c. Update Metrics
+        self._update_metrics(action)
 
         # 9. Terminal conditions
         done = False
@@ -366,6 +398,7 @@ class FounderSimEnv:
             "status": status,
             "phase": self._state.current_phase.value,
             "event": event.type if event else None,
+            "metrics": self.metrics,
         }
         return self._get_observation(), float(reward), done, info
 

@@ -152,8 +152,40 @@ def apply_event_effects(state: StartupState, event: Event, id_gen: Callable[[str
                     task.assigned_to = None
                     task.status = TaskStatus.PENDING
 
-    # Urgent client request injects a new task
-    if impact.get("new_task"):
+    # Inject tasks based on event type
+    if event.type == "server_crash":
+        new_id = id_gen("crisis") if id_gen else f"crisis_srv_{state.current_day}"
+        state.tasks[new_id] = Task(
+            id=new_id, name="[CRISIS] Fix Server Outage", priority=TaskPriority.CRITICAL,
+            deadline=state.current_day + 3, dependencies=[],
+            impact={"customer_satisfaction": 0.05}, status=TaskStatus.PENDING,
+            effort_points=80, progress_points=0.0
+        )
+    elif event.type == "server_overload":
+        new_id = id_gen("crisis") if id_gen else f"crisis_ovr_{state.current_day}"
+        state.tasks[new_id] = Task(
+            id=new_id, name="[CRISIS] Emergency Scaling", priority=TaskPriority.CRITICAL,
+            deadline=state.current_day + 5, dependencies=[],
+            impact={"customer_satisfaction": 0.05}, status=TaskStatus.PENDING,
+            effort_points=120, progress_points=0.0
+        )
+    elif event.type == "security_breach":
+        new_id = id_gen("crisis") if id_gen else f"crisis_sec_{state.current_day}"
+        state.tasks[new_id] = Task(
+            id=new_id, name="[CRISIS] Patch Security Vulnerability", priority=TaskPriority.CRITICAL,
+            deadline=state.current_day + 5, dependencies=[],
+            impact={"customer_satisfaction": 0.08}, status=TaskStatus.PENDING,
+            effort_points=150, progress_points=0.0
+        )
+    elif event.type == "user_complaints":
+        new_id = id_gen("fix") if id_gen else f"fix_bug_{state.current_day}"
+        state.tasks[new_id] = Task(
+            id=new_id, name="[FIX] Resolve Bug Reports", priority=TaskPriority.HIGH,
+            deadline=state.current_day + 7, dependencies=[],
+            impact={"customer_satisfaction": 0.1}, status=TaskStatus.PENDING,
+            effort_points=60, progress_points=0.0
+        )
+    elif impact.get("new_task") or event.type == "urgent_client_request":
         new_id = id_gen("urgent") if id_gen else f"urgent_{state.current_day}"
         state.tasks[new_id] = Task(
             id=new_id,
@@ -163,7 +195,7 @@ def apply_event_effects(state: StartupState, event: Event, id_gen: Callable[[str
             dependencies=[],
             impact={"revenue": 8000, "users": 500, "customer_satisfaction": 0.05},
             status=TaskStatus.PENDING,
-            assigned_to=None,
+            effort_points=100, progress_points=0.0
         )
 
     return state
