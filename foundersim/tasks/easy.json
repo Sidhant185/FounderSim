@@ -1,8 +1,10 @@
 {
+  "max_days": 150,
+  "mode": "fixed",
   "team_members": {
     "emp_01": {
       "id": "emp_01",
-      "name": "Alice Developer",
+      "name": "Alice Chen",
       "role": "developer",
       "skill_level": 80,
       "work_speed": 1.0,
@@ -13,7 +15,7 @@
     },
     "emp_02": {
       "id": "emp_02",
-      "name": "Bob Designer",
+      "name": "Bob Rivera",
       "role": "designer",
       "skill_level": 75,
       "work_speed": 1.1,
@@ -21,37 +23,81 @@
       "personality_traits": ["Creative"],
       "availability": "available",
       "current_workload": 0.0
+    },
+    "emp_03": {
+      "id": "emp_03",
+      "name": "Carol Zhang",
+      "role": "marketer",
+      "skill_level": 70,
+      "work_speed": 1.0,
+      "reliability": 0.8,
+      "personality_traits": ["Energetic"],
+      "availability": "available",
+      "current_workload": 0.0
     }
   },
   "tasks": {
     "task_01": {
       "id": "task_01",
-      "name": "Design Logo Core UI",
-      "priority": "medium",
-      "deadline": 5,
+      "name": "Build MVP Landing Page",
+      "priority": "high",
+      "deadline": 15,
       "dependencies": [],
-      "impact": {"product_progress": 15.0, "customer_satisfaction": 0.1},
+      "impact": {"product_progress": 15.0, "users": 200},
       "status": "pending",
       "assigned_to": null
     },
     "task_02": {
       "id": "task_02",
-      "name": "Setup Database Architecture",
+      "name": "Setup Core Database",
       "priority": "high",
-      "deadline": 7,
+      "deadline": 20,
       "dependencies": [],
       "impact": {"product_progress": 20.0},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_03": {
+      "id": "task_03",
+      "name": "Design Brand Identity",
+      "priority": "medium",
+      "deadline": 25,
+      "dependencies": [],
+      "impact": {"product_progress": 5.0, "users": 100, "customer_satisfaction": 0.05},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_04": {
+      "id": "task_04",
+      "name": "Implement User Auth",
+      "priority": "high",
+      "deadline": 30,
+      "dependencies": ["task_02"],
+      "impact": {"product_progress": 15.0, "users": 300},
+      "status": "pending",
+      "assigned_to": null
+    },
+    "task_05": {
+      "id": "task_05",
+      "name": "Launch Social Media Campaign",
+      "priority": "medium",
+      "deadline": 40,
+      "dependencies": ["task_01", "task_03"],
+      "impact": {"users": 1000, "revenue": 2000},
       "status": "pending",
       "assigned_to": null
     }
   },
   "company_state": {
-    "budget": 50000.0,
-    "burn_rate": 1000.0,
+    "budget": 200000.0,
+    "burn_rate": 800.0,
     "revenue": 0.0,
     "product_progress": 0.0,
-    "customer_satisfaction": 1.0,
-    "team_morale": 1.0
+    "customer_satisfaction": 0.7,
+    "team_morale": 0.9,
+    "valuation": 500000.0,
+    "users": 0,
+    "growth_rate": 0.0
   },
   "events": {}
 }

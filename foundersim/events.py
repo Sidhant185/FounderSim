@@ -1,139 +1,170 @@
 import random
 import uuid
 from typing import Optional
-from foundersim.state import StartupState, Event, EventSeverity, Task, TaskStatus, TaskPriority
+from foundersim.state import (
+    StartupState, Event, EventSeverity, Task, TaskStatus, TaskPriority, StartupPhase
+)
+
+# Phase-specific event pools
+PHASE_EVENTS = {
+    StartupPhase.MVP: [
+        ("dev_delay", EventSeverity.MEDIUM,
+         "A core feature is taking longer than expected. Sprint delayed.",
+         {"progress_loss": 2.0}),
+        ("cofounder_doubt", EventSeverity.LOW,
+         "Co-founder is questioning the product direction. Team morale dipped.",
+         {"morale_loss": 0.1}),
+    ],
+    StartupPhase.GROWTH: [
+        ("user_complaints", EventSeverity.MEDIUM,
+         "Users are flooding support with bug reports. Satisfaction dropping.",
+         {"csat_loss": 0.1, "user_loss": 100}),
+        ("server_crash", EventSeverity.CRITICAL,
+         "Primary server crashed under increased load. Users experiencing downtime.",
+         {"csat_loss": 0.15, "user_loss": 300}),
+        ("competitor_launch", EventSeverity.HIGH,
+         "A well-funded competitor just launched a similar product.",
+         {"user_loss": 200, "growth_penalty": 0.005}),
+    ],
+    StartupPhase.SCALING: [
+        ("hiring_crisis", EventSeverity.HIGH,
+         "Top candidate rejected the offer. Talent acquisition stalled.",
+         {"morale_loss": 0.05}),
+        ("server_overload", EventSeverity.CRITICAL,
+         "Infrastructure cannot handle current traffic. Emergency scaling needed.",
+         {"csat_loss": 0.12, "user_loss": 500}),
+        ("security_breach", EventSeverity.CRITICAL,
+         "A data breach has been detected. Urgent response required.",
+         {"csat_loss": 0.2, "user_loss": 1000, "budget_loss": 10000}),
+    ],
+    StartupPhase.HYPERGROWTH: [
+        ("pr_crisis", EventSeverity.CRITICAL,
+         "Negative press coverage is going viral. Brand reputation at stake.",
+         {"csat_loss": 0.15, "user_loss": 5000}),
+        ("investor_pressure", EventSeverity.HIGH,
+         "Lead investors demanding aggressive revenue targets this quarter.",
+         {"morale_loss": 0.1}),
+        ("key_employee_quit", EventSeverity.HIGH,
+         "A senior engineer just quit to join a competitor.",
+         {"morale_loss": 0.15, "progress_loss": 3.0}),
+        ("regulatory_inquiry", EventSeverity.MEDIUM,
+         "Regulators are reviewing your data practices. Legal costs ahead.",
+         {"budget_loss": 15000}),
+    ],
+}
+
+# Universal events that can fire in any phase
+UNIVERSAL_EVENTS = [
+    ("employee_unavailable", EventSeverity.MEDIUM,
+     "A team member called in sick unexpectedly.",
+     {"absent_emp": True}),
+    ("marketing_failure", EventSeverity.LOW,
+     "A marketing campaign underperformed expectations.",
+     {"revenue_loss": 500}),
+    ("urgent_client_request", EventSeverity.HIGH,
+     "A major client demands a custom feature immediately.",
+     {"new_task": True}),
+]
+
 
 def generate_daily_event(state: StartupState) -> Optional[Event]:
-    """
-    Deterministically evaluates and potentially generates a disruptive scenario
-    for a given simulation step using a hash of the master seed and current day.
-    Matches randomness explicitly preventing drift across varying agent strategies.
-    """
-    # Deterministic local PRNG to preserve global scope alignment
+    """Generates a phase-aware deterministic event based on seed + day."""
     rng = random.Random(state.random_seed + state.current_day)
-    
-    # Calculate baseline probability based on constraints (synthetic difficulty)
-    event_chance = 0.15
-    if state.company_state.budget <= 25000:
-        event_chance = 0.35  # Extreme budget pressure yields significantly more chaotic anomalies
-        
-    if rng.random() > event_chance:
+
+    # Event probability scales with phase intensity
+    base_chance = {
+        StartupPhase.MVP: 0.10,
+        StartupPhase.GROWTH: 0.18,
+        StartupPhase.SCALING: 0.25,
+        StartupPhase.HYPERGROWTH: 0.30,
+    }.get(state.current_phase, 0.15)
+
+    # Budget pressure raises chaos
+    if state.company_state.budget < 20000:
+        base_chance += 0.10
+
+    if rng.random() > base_chance:
         return None
-        
-    # Stochastic Type Selection
-    event_types = [
-        "server_crash", 
-        "employee_unavailable", 
-        "urgent_client_request", 
-        "feature_change", 
-        "marketing_failure"
-    ]
-    chosen_type = rng.choice(event_types)
-    event_id = f"evt_{uuid.uuid4().hex[:8]}"
-    
-    # Native Event Construction
-    severity = EventSeverity.MEDIUM
-    desc = "A generic disruption has occurred within the timeline."
-    impact = {}
-    
-    if chosen_type == "server_crash":
-        severity = EventSeverity.CRITICAL
-        desc = "CRITICAL: Primary databases completely crashed! Production is entirely offline."
-        impact = {"csat_loss": 0.15}
-        
-    elif chosen_type == "employee_unavailable":
-        severity = EventSeverity.MEDIUM
-        desc = "A key team member has called in sick today unexpectedly."
-        # Pick a deterministic random active team member
-        available_members = list(state.team_members.keys())
-        if available_members:
-            impact = {"absent_emp": rng.choice(available_members)}
-            
-    elif chosen_type == "urgent_client_request":
-        severity = EventSeverity.HIGH
-        desc = "An enterprise whale client is threatening to churn immediately unless a custom integration is built."
-        impact = {"new_task": True}
-        
-    elif chosen_type == "feature_change":
-        severity = EventSeverity.HIGH
-        desc = "Management pivoted a core feature requirement late in the pipeline, completely invalidating recent design progress."
-        active_tasks = [t for t in state.tasks.values() if t.status == TaskStatus.IN_PROGRESS]
-        if active_tasks:
-            impact = {"reset_task": rng.choice(active_tasks).id}
-            
-    elif chosen_type == "marketing_failure":
-        severity = EventSeverity.LOW
-        desc = "A major targeted marketing campaign was blocked due to backend platform policy violations."
-        impact = {"revenue_loss": 500.0}
-        
+
+    # Build candidate pool: phase-specific + universal
+    phase_pool = PHASE_EVENTS.get(state.current_phase, [])
+    candidates = phase_pool + UNIVERSAL_EVENTS
+    chosen = rng.choice(candidates)
+    event_type, severity, description, impact = chosen
+
+    # Resolve dynamic impacts
+    resolved_impact = dict(impact)
+    if resolved_impact.get("absent_emp"):
+        members = list(state.team_members.keys())
+        if members:
+            resolved_impact["absent_emp"] = rng.choice(members)
+        else:
+            resolved_impact.pop("absent_emp")
+
+    event_id = f"evt_{state.current_day}_{uuid.uuid4().hex[:6]}"
     return Event(
         id=event_id,
-        type=chosen_type,
-        description=desc,
+        type=event_type,
+        description=description,
         severity=severity,
-        impact_on_state=impact
+        impact_on_state=resolved_impact,
     )
 
 
 def apply_event_effects(state: StartupState, event: Event) -> StartupState:
-    """
-    Injects the operational consequences of the generated chaotic event directly 
-    into the master state simulation.
-    """
-    # 1. Critical Technical Outage
-    if event.type == "server_crash":
-        loss = event.impact_on_state.get("csat_loss", 0.0)
-        state.company_state.customer_satisfaction = max(
-            0.0, state.company_state.customer_satisfaction - loss
-        )
-        # Force block all currently active tasks reflecting total systemic outage
+    """Applies event consequences to the simulation state."""
+    cs = state.company_state
+    impact = event.impact_on_state
+
+    # Customer satisfaction loss
+    cs.customer_satisfaction = max(0.0, cs.customer_satisfaction - impact.get("csat_loss", 0))
+
+    # User loss
+    cs.users = max(0, cs.users - impact.get("user_loss", 0))
+
+    # Morale loss
+    cs.team_morale = max(0.0, cs.team_morale - impact.get("morale_loss", 0))
+
+    # Product progress loss
+    cs.product_progress = max(0.0, cs.product_progress - impact.get("progress_loss", 0))
+
+    # Budget loss
+    cs.budget -= impact.get("budget_loss", 0)
+
+    # Revenue loss
+    cs.revenue = max(0.0, cs.revenue - impact.get("revenue_loss", 0))
+
+    # Growth rate penalty
+    cs.growth_rate = max(0.0, cs.growth_rate - impact.get("growth_penalty", 0))
+
+    # Server crash blocks active tasks
+    if event.type in ("server_crash", "server_overload"):
         for task in state.tasks.values():
             if task.status == TaskStatus.IN_PROGRESS:
                 task.status = TaskStatus.BLOCKED
-                
-    # 2. Team Operations Gap
-    elif event.type == "employee_unavailable":
-        emp_id = event.impact_on_state.get("absent_emp")
-        if emp_id and emp_id in state.team_members:
-            emp = state.team_members[emp_id]
-            emp.availability = "unavailable"
-            # Unbind explicitly active dependencies
+
+    # Employee unavailable
+    if "absent_emp" in impact and isinstance(impact["absent_emp"], str):
+        emp_id = impact["absent_emp"]
+        if emp_id in state.team_members:
+            state.team_members[emp_id].availability = "unavailable"
             for task in state.tasks.values():
                 if task.assigned_to == emp_id:
                     task.assigned_to = None
                     task.status = TaskStatus.PENDING
-                    
-    # 3. Product Roadmap Pivot
-    elif event.type == "urgent_client_request":
-        if event.impact_on_state.get("new_task"):
-            new_id = f"task_{uuid.uuid4().hex[:6]}"
-            state.tasks[new_id] = Task(
-                id=new_id,
-                name="[URGENT] Build Custom Client Integration",
-                priority=TaskPriority.CRITICAL,
-                deadline=state.current_day + 3,
-                dependencies=[],
-                # High stress offset by massive cash injections
-                impact={"revenue": 5000.0, "customer_satisfaction": 0.1},
-                status=TaskStatus.PENDING,
-                assigned_to=None
-            )
-            
-    # 4. Burnout Inducing Scopt Creep
-    elif event.type == "feature_change":
-        task_id = event.impact_on_state.get("reset_task")
-        if task_id and task_id in state.tasks:
-            # Bleed out accrued mathematical product progress
-            state.company_state.product_progress = max(
-                0.0, state.company_state.product_progress - 2.0
-            )
-            # Revert states fully to pend
-            state.tasks[task_id].assigned_to = None
-            state.tasks[task_id].status = TaskStatus.PENDING
-            
-    # 5. Pipeline Choking
-    elif event.type == "marketing_failure":
-        loss = event.impact_on_state.get("revenue_loss", 0.0)
-        state.company_state.revenue = max(0.0, state.company_state.revenue - loss)
+
+    # Urgent client request injects a new task
+    if impact.get("new_task"):
+        new_id = f"urgent_{uuid.uuid4().hex[:6]}"
+        state.tasks[new_id] = Task(
+            id=new_id,
+            name="[URGENT] Custom Client Integration",
+            priority=TaskPriority.CRITICAL,
+            deadline=state.current_day + 5,
+            dependencies=[],
+            impact={"revenue": 8000, "users": 500, "customer_satisfaction": 0.05},
+            status=TaskStatus.PENDING,
+            assigned_to=None,
+        )
 
     return state

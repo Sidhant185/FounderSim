@@ -20,57 +20,68 @@ class EventSeverity(str, Enum):
     HIGH = "high"
     CRITICAL = "critical"
 
+class StartupPhase(str, Enum):
+    MVP = "mvp"
+    GROWTH = "growth"
+    SCALING = "scaling"
+    HYPERGROWTH = "hypergrowth"
+
 @dataclass
 class TeamMember:
     """Represents an employee or freelancer within the startup."""
-    id: str  # Unique identifier for the team member
-    name: str  # Display name
-    role: str  # e.g., 'developer', 'designer', 'marketer', 'salesperson'
-    skill_level: int  # Numeric representation of competence (e.g., 1-100)
-    work_speed: float  # Multiplier dictating task completion velocity
-    reliability: float  # Probability of output quality and bug introduction
-    personality_traits: List[str]  # Behavioral modifiers e.g., ["Fast but Careless", "Prone to Burnout"]
-    availability: str  # Tracking capacity status e.g., 'available', 'unavailable', 'overloaded'
-    current_workload: float  # Quantifiable measure of current concurrent capacity overhead
+    id: str
+    name: str
+    role: str  # 'developer', 'designer', 'marketer', 'salesperson', 'support'
+    skill_level: int  # 1-100
+    work_speed: float
+    reliability: float
+    personality_traits: List[str]
+    availability: str  # 'available', 'unavailable', 'overloaded'
+    current_workload: float
 
 @dataclass
 class Task:
-    """Represents an actionable unit of work for the product/company sprint."""
-    id: str  # Unique identifier for the task
-    name: str  # Short descriptive action (e.g., 'Build Landing Page')
-    priority: TaskPriority  # Urgency categorization
-    deadline: Optional[int]  # Hard or soft constraint step integer, None if no deadline restricts completion
-    dependencies: List[str]  # List of Task IDs that must reach COMPLETED status before this begins
-    impact: Dict[str, float]  # Downstream business metric adjustments (e.g., {'product_progress': 1.5, 'revenue': 0.5})
-    status: TaskStatus  # Current progression state
-    assigned_to: Optional[str] = None  # Bound TeamMember ID. None if unassigned
+    """Represents an actionable unit of work."""
+    id: str
+    name: str
+    priority: TaskPriority
+    deadline: Optional[int]
+    dependencies: List[str]
+    impact: Dict[str, float]  # e.g. {'product_progress': 10, 'users': 500, 'revenue': 2000}
+    status: TaskStatus
+    assigned_to: Optional[str] = None
 
 @dataclass
 class CompanyState:
-    """Represents the global telemetry tracking the startup's operational runway and momentum."""
-    budget: float  # Liquid capital on hand; if 0, simulation terminates via bankruptcy
-    burn_rate: float  # Daily operational and payroll cost expenditure
-    revenue: float  # Current MRR or immediate capital flux
-    product_progress: float  # Launch readiness scaling metric
-    customer_satisfaction: float  # Market satisfaction elasticity (normalized score limiting revenue multiplier)
-    team_morale: float  # Aggregate workforce health modifier controlling bug rates and turnover
+    """Core business telemetry for the startup."""
+    budget: float
+    burn_rate: float
+    revenue: float
+    product_progress: float
+    customer_satisfaction: float  # 0.0 - 1.0
+    team_morale: float  # 0.0 - 1.0
+    valuation: float = 500_000.0  # Pre-seed starting valuation
+    users: int = 0
+    growth_rate: float = 0.0  # Percentage daily user growth
 
 @dataclass
 class Event:
-    """Represents a stochastic disruption that stresses the environment."""
-    id: str  # Unique event identifier
-    type: str  # Classification string e.g., 'server_crash', 'team_absence', 'urgent_client'
-    description: str  # Contextual prompt for the AI CEO observation
-    severity: EventSeverity  # Strategic difficulty matrix marker
-    impact_on_state: Dict[str, Any]  # Targeted dictionary mapping state variable penalties/adjustments
+    """Represents an external disruption event."""
+    id: str
+    type: str
+    description: str
+    severity: EventSeverity
+    impact_on_state: Dict[str, Any]
 
 @dataclass
 class StartupState:
-    """The master root configuration representing the exhaustive snapshot of the environment."""
-    team_members: Dict[str, TeamMember]  # Addressable dictionary mapped by member ID
-    tasks: Dict[str, Task]  # Dict of tracked workflow objects mapped by task ID
-    company_state: CompanyState  # The operational health tracking object
-    events: Dict[str, Event]  # Active and pending external disruptions affecting the timeline
-    current_day: int  # Current physical step execution of the environment
-    max_days: int  # Terminal boundary step triggering end-of-episode grader
-    random_seed: int  # Fixed PRNG seed guaranteeing systemic trajectory determinism
+    """Master snapshot of the entire simulation."""
+    team_members: Dict[str, TeamMember]
+    tasks: Dict[str, Task]
+    company_state: CompanyState
+    events: Dict[str, Event]
+    current_day: int
+    max_days: int  # 0 = dynamic mode (run until win/lose)
+    random_seed: int
+    current_phase: StartupPhase = StartupPhase.MVP
+    mode: str = "fixed"  # "fixed" or "dynamic"
