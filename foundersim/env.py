@@ -10,6 +10,7 @@ from foundersim.state import (
 from foundersim.action import Action
 from foundersim.reward import apply_action_effects, calculate_step_reward
 from foundersim.events import generate_daily_event, apply_event_effects
+from foundersim.memory import MemoryEntry, LongTermEntry
 
 # Phase thresholds
 PHASE_THRESHOLDS = {
@@ -193,6 +194,80 @@ class FounderSimEnv:
                     0.0, self._state.company_state.team_morale - 0.01
                 )
 
+    # ── Memory Integration ──
+
+    def _update_memory(self, action: Action, event: Event, reward: float, prev_state: StartupState):
+        mem = self._state.memory
+        cs = self._state.company_state
+        prev_cs = prev_state.company_state
+
+        # Short-Term
+        key_changes = {
+            "budget": round(cs.budget - prev_cs.budget, 2),
+            "users": cs.users - prev_cs.users,
+            "daily_revenue": round(cs.daily_revenue - prev_cs.daily_revenue, 2),
+            "valuation": round(cs.valuation - prev_cs.valuation, 2),
+        }
+        mem.short_term.record(MemoryEntry(
+            day=self._state.current_day,
+            action_type=action.action_type.value,
+            target_id=action.target_id,
+            event_type=event.type if event else None,
+            reward=round(reward, 4),
+            key_changes=key_changes,
+        ))
+
+        # Pattern Memory
+        act_type = action.action_type.value
+        mem.patterns.update_action(act_type)
+
+        # Detect overload
+        for emp in self._state.team_members.values():
+            if emp.current_load > emp.capacity * 1.2:
+                mem.patterns.overload_incidents += 1
+                break
+
+        # Detect idle (no meaningful state change)
+        if abs(sum(key_changes.values())) < 1.0:
+            mem.patterns.idle_steps += 1
+
+        # Track completions
+        for tid, task in self._state.tasks.items():
+            prev_task = prev_state.tasks.get(tid)
+            if task.status == TaskStatus.COMPLETED and prev_task and prev_task.status != TaskStatus.COMPLETED:
+                mem.patterns.tasks_completed += 1
+
+        # Track missed deadlines
+        for task in self._state.tasks.values():
+            if (task.deadline and self._state.current_day == task.deadline + 1
+                    and task.status != TaskStatus.COMPLETED):
+                mem.patterns.missed_deadlines += 1
+
+        mem.patterns.update_trend(reward)
+
+        # Long-Term Memory
+        milestones = [
+            (cs.users >= 1000 and prev_cs.users < 1000, "milestone", "Reached 1,000 users", 0.5),
+            (cs.users >= 10000 and prev_cs.users < 10000, "milestone", "Reached 10,000 users", 0.7),
+            (cs.users >= 100000 and prev_cs.users < 100000, "milestone", "Reached 100,000 users", 0.9),
+            (cs.valuation >= 10_000_000 and prev_cs.valuation < 10_000_000, "milestone", "Valuation hit $10M", 0.7),
+            (cs.valuation >= 100_000_000 and prev_cs.valuation < 100_000_000, "milestone", "Valuation hit $100M", 0.9),
+            (cs.budget < 5000 and prev_cs.budget >= 5000, "crisis", "Budget critically low", 0.8),
+            (cs.team_morale < 0.3 and prev_cs.team_morale >= 0.3, "crisis", "Team morale collapsed", 0.7),
+        ]
+        for condition, category, desc, impact in milestones:
+            if condition:
+                mem.long_term.record(LongTermEntry(
+                    day=self._state.current_day, category=category,
+                    description=desc, impact=impact,
+                ))
+
+        if event and event.severity.value in ("critical", "high"):
+            mem.long_term.record(LongTermEntry(
+                day=self._state.current_day, category="crisis",
+                description=event.description, impact=0.6,
+            ))
+
     # ── Core Interface ──
 
     def reset(self, task_name: str = "easy", seed: int = 42, mode: str = None) -> Dict[str, Any]:
@@ -264,6 +339,9 @@ class FounderSimEnv:
 
         # 8. Reward
         reward = calculate_step_reward(prev_state, self._state)
+
+        # 8b. Update Memory
+        self._update_memory(action, event, reward, prev_state)
 
         # 9. Terminal conditions
         done = False
@@ -345,4 +423,10 @@ class FounderSimEnv:
                 }
                 for tid, task in self._state.tasks.items()
             },
+            "memory": {
+                "recent_actions": self._state.memory.short_term.recent_actions()[-3:],
+                "recent_events": [e.event_type for e in self._state.memory.short_term.entries if e.event_type][-3:],
+                "insights": self._state.memory.generate_insights(),
+                "pattern_warnings": self._state.memory.generate_pattern_warnings(),
+            }
         }

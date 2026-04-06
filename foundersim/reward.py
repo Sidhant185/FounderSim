@@ -237,4 +237,19 @@ def calculate_step_reward(prev_state: StartupState, new_state: StartupState) -> 
     if new_cs.valuation >= 1_000_000_000:
         reward += 1.0
 
+    # Memory-based penalties and bonuses
+    if new_state.memory:
+        pat = new_state.memory.patterns
+        if pat.consecutive_same >= 3:
+            reward -= 0.05 * (pat.consecutive_same - 2)
+
+        if pat.overload_incidents > 5:
+            reward -= 0.02
+            
+        if pat.improvement_trend > 0.2:
+            reward += 0.05
+            
+        if pat.idle_steps > 0 and pat.idle_steps % 3 == 0:
+            reward -= 0.03
+
     return max(-1.0, min(1.0, float(reward)))

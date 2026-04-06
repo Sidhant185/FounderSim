@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Any
+from foundersim.memory import MemorySystem
 from enum import Enum
 
 
@@ -96,4 +97,4 @@ class StartupState:
     random_seed: int
     current_phase: StartupPhase = StartupPhase.MVP
     mode: str = "fixed"
-    memory: Any = None  # Typed as MemorySystem in Phase 3
+    memory: MemorySystem = field(default_factory=MemorySystem)
