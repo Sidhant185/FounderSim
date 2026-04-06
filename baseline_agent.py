@@ -1,5 +1,7 @@
 import os
+import sys
 import json
+from dotenv import load_dotenv
 from openai import OpenAI
 from foundersim.env import FounderSimEnv
 from foundersim.action import Action, ActionType
@@ -66,9 +68,12 @@ Format exactly like this:
 
 def main():
     # Load standardized configuration
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
-        print("WARNING: OPENAI_API_KEY explicitly missing from environment.")
+    load_dotenv()
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key or api_key == "your_api_key_here":
+        print("CRITICAL ERROR: OPENAI_API_KEY explicitly missing from environment.")
+        print("Execution safely aborted. Please configure your API key to continue.")
+        sys.exit(1)
         
     client = OpenAI(api_key=api_key)
     env = FounderSimEnv()
