@@ -1,11 +1,11 @@
-import uuid
+from typing import Callable
 from typing import Dict, Any
 
 from foundersim.state import StartupState, TeamMember, TaskStatus
 from foundersim.action import Action, ActionType
 
 
-def apply_action_effects(state: StartupState, action: Action) -> StartupState:
+def apply_action_effects(state: StartupState, action: Action, id_gen: Callable[[str], str] = None) -> StartupState:
     """Applies the operational consequences of an AI CEO action to the state."""
     if action is None:
         return state
@@ -40,7 +40,7 @@ def apply_action_effects(state: StartupState, action: Action) -> StartupState:
                 cs.growth_rate += 0.002
 
     elif action.action_type == ActionType.HIRE_FULL_TIME:
-        new_id = f"hire_{uuid.uuid4().hex[:6]}"
+        new_id = id_gen("hire") if id_gen else f"hire_{state.current_day}"
         role = action.parameters.get("role", "developer")
         cost = action.parameters.get("cost", 8000.0)
         new_member = TeamMember(
@@ -60,7 +60,7 @@ def apply_action_effects(state: StartupState, action: Action) -> StartupState:
         cs.team_morale = max(0.0, cs.team_morale - 0.03)
 
     elif action.action_type == ActionType.HIRE_FREELANCER:
-        new_id = f"free_{uuid.uuid4().hex[:6]}"
+        new_id = id_gen("free") if id_gen else f"free_{state.current_day}"
         cost = action.parameters.get("cost", 3000.0)
         new_member = TeamMember(
             id=new_id,

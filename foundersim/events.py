@@ -1,6 +1,5 @@
 import random
-import uuid
-from typing import Optional
+from typing import Optional, Callable
 from foundersim.state import (
     StartupState, Event, EventSeverity, Task, TaskStatus, TaskPriority, StartupPhase
 )
@@ -101,7 +100,7 @@ def generate_daily_event(state: StartupState) -> Optional[Event]:
         else:
             resolved_impact.pop("absent_emp")
 
-    event_id = f"evt_{state.current_day}_{uuid.uuid4().hex[:6]}"
+    event_id = f"evt_{state.current_day}_{rng.randint(1000,9999)}"
     return Event(
         id=event_id,
         type=event_type,
@@ -111,7 +110,7 @@ def generate_daily_event(state: StartupState) -> Optional[Event]:
     )
 
 
-def apply_event_effects(state: StartupState, event: Event) -> StartupState:
+def apply_event_effects(state: StartupState, event: Event, id_gen: Callable[[str], str] = None) -> StartupState:
     """Applies event consequences to the simulation state."""
     cs = state.company_state
     impact = event.impact_on_state
@@ -155,7 +154,7 @@ def apply_event_effects(state: StartupState, event: Event) -> StartupState:
 
     # Urgent client request injects a new task
     if impact.get("new_task"):
-        new_id = f"urgent_{uuid.uuid4().hex[:6]}"
+        new_id = id_gen("urgent") if id_gen else f"urgent_{state.current_day}"
         state.tasks[new_id] = Task(
             id=new_id,
             name="[URGENT] Custom Client Integration",

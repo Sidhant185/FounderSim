@@ -29,7 +29,13 @@ class FounderSimEnv:
     def __init__(self):
         self._state: StartupState = None
         self.history = []
+        self._id_counter = 0
         self._base_path = os.path.dirname(os.path.abspath(__file__))
+
+    def _next_id(self, prefix: str) -> str:
+        """Generates a deterministic, sequential ID."""
+        self._id_counter += 1
+        return f"{prefix}_{self._id_counter:04d}"
 
     # ── Config Loading ──
 
@@ -93,7 +99,7 @@ class FounderSimEnv:
     def reset(self, task_name: str = "easy", seed: int = 42, mode: str = None) -> Dict[str, Any]:
         """Initialises environment from a task JSON config."""
         random.seed(seed)
-        raw = self._parse_task_config(task_name)
+        raw = copy.deepcopy(self._parse_task_config(task_name))
 
         team = {eid: TeamMember(**ed) for eid, ed in raw["team_members"].items()}
         tasks = {}
@@ -124,6 +130,7 @@ class FounderSimEnv:
             mode=config_mode,
         )
         self.history = []
+        self._id_counter = 0
         return self._get_observation()
 
     def step(self, action: Action) -> Tuple[Dict[str, Any], float, bool, Dict[str, Any]]:
@@ -138,10 +145,10 @@ class FounderSimEnv:
         event = generate_daily_event(self._state)
         if event:
             self._state.events[event.id] = event
-            self._state = apply_event_effects(self._state, event)
+            self._state = apply_event_effects(self._state, event, id_gen=self._next_id)
 
         # 2. Agent action
-        self._state = apply_action_effects(self._state, action)
+        self._state = apply_action_effects(self._state, action, id_gen=self._next_id)
 
         # 3. Daily economics (growth, revenue, valuation, burn)
         self._apply_daily_economics(self._state)
