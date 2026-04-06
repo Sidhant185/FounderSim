@@ -1,12 +1,14 @@
 import json
 import os
 import random
+import copy
 from typing import Dict, Any, Tuple
 from foundersim.state import (
     StartupState, CompanyState, TeamMember, Task, Event,
     TaskStatus, TaskPriority, EventSeverity
 )
 from foundersim.action import Action
+from foundersim.reward import apply_action_effects, calculate_step_reward
 
 class FounderSimEnv:
     """
@@ -112,32 +114,35 @@ class FounderSimEnv:
         # Log action chronologically
         self.history.append(action)
         
-        # === START OF DAILY LOGIC ENGINE IMPLEMENTATION PLACEHOLDER ===
-        # Future architecture mapping:
-        # 1. Parse and apply `action` effects altering states / tasks / team morale.
-        # 2. Trigger probabilistic Event engine driven by PRNG.
-        # 3. Calculate dense operational task progression / decay.
-        # === END LOGIC ===
+        # Isolate previous state to mathematically calculate delta shifts over execution sequence
+        prev_state = copy.deepcopy(self._state)
         
-        # Advance temporal resolution by one chronological day
-        self._state.current_day += 1
+        # 1. Inject Agent's operational physical consequences directly to environment loop
+        self._state = apply_action_effects(self._state, action)
         
-        # Resolve simplified baseline financial drain placeholder
+        # Burn rate physically truncates capital payload constantly
         self._state.company_state.budget -= self._state.company_state.burn_rate
         
-        # Establish binary terminal boundaries determining Episode completion
+        # 2. Advance time 
+        self._state.current_day += 1
+        
+        # 3. Assess chronological step reward constraints cleanly off previous parameters mapping
+        reward = calculate_step_reward(prev_state, self._state)
+        
+        # 4. Trigger Binary terminal conditions preventing mathematically broken trajectories
         done = False
+        termination_status = "running"
+        
         if self._state.current_day >= self._state.max_days:
             done = True
+            termination_status = "completed"
         elif self._state.company_state.budget <= 0:
-            done = True  # Hard bankruptcy termination condition
+            done = True
+            termination_status = "bankrupt"
             
-        # Dummy evaluators pending grader.py implementation
-        reward = 0.0
         info = {
             "current_day": self._state.current_day,
-            "actions_executed": len(self.history),
-            "budget_remaining": self._state.company_state.budget
+            "status": termination_status
         }
         
         return self._get_observation(), float(reward), done, info
