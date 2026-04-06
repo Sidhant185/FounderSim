@@ -1,6 +1,11 @@
+import json
+import os
 import random
 from typing import Dict, Any, Tuple
-from foundersim.state import StartupState, CompanyState
+from foundersim.state import (
+    StartupState, CompanyState, TeamMember, Task, Event,
+    TaskStatus, TaskPriority, EventSeverity
+)
 from foundersim.action import Action
 
 class FounderSimEnv:
@@ -13,41 +18,76 @@ class FounderSimEnv:
         self._state: StartupState = None
         self.history = []
         self.max_days = 30  # Default episodic sprint horizon
+        # Target execution directory mapping to dynamically locate task configs
+        self._base_path = os.path.dirname(os.path.abspath(__file__))
         
+    def _parse_task_config(self, task_name: str) -> Dict[str, Any]:
+        """Loads and rigorously validates deterministic JSON task configurations."""
+        task_file = os.path.join(self._base_path, "tasks", f"{task_name}.json")
+        if not os.path.exists(task_file):
+            raise FileNotFoundError(f"Missing task initialization state. Configuration {task_name}.json not found at {task_file}.")
+            
+        with open(task_file, "r") as f:
+            data = json.load(f)
+            
+        # Hard Structural Validation ensuring JSON schemas map directly to active State objects
+        required_keys = ["team_members", "tasks", "company_state", "events"]
+        for key in required_keys:
+            if key not in data:
+                raise ValueError(f"CRITICAL PARSE ERROR: Invalid JSON state map. Missing required key: {key}")
+                
+        return data
+
     def reset(self, task_name: str = "easy", seed: int = 42) -> Dict[str, Any]:
         """
-        Resets the environment to an immutable initial start state.
+        Resets the environment to an immutable initial start state dynamically parsing JSON limits.
         
         Args:
-            task_name (str): Difficulty selector ('easy', 'medium', 'hard') loading specific JSON limits.
-            seed (int): Fixed PRNG seed strictly enforcing trajectory determinism.
+            task_name (str): Difficulty selector ('easy', 'medium', 'hard') loading specific JSON bounds.
+            seed (int): Fixed PRNG seed strictly enforcing physical determinism throughout iteration.
             
         Returns:
-            Observation dictionary detailing the startup status upon initialization.
+            Observation dictionary detailing the startup status upon strict initialization.
         """
-        # Inject deterministic seed into the core Python random module mapping future events
+        # Inject deterministic seed into the core Python random module mapping all subsequent stochastic triggers
         random.seed(seed)
         
-        # TODO: Replace explicit stub with a JSON task configurator loader for the designated task_name
-        dummy_company = CompanyState(
-            budget=100000.0,
-            burn_rate=5000.0,
-            revenue=0.0,
-            product_progress=0.0,
-            customer_satisfaction=1.0,
-            team_morale=1.0
-        )
+        # Load structured parameters matching chosen difficulty string
+        raw_data = self._parse_task_config(task_name)
+        
+        # Exhaustively parse and strictly type cast elements into memory objects
+        team_members = {}
+        for emp_id, emp_data in raw_data["team_members"].items():
+            team_members[emp_id] = TeamMember(**emp_data)
+            
+        tasks = {}
+        for task_id, task_data in raw_data["tasks"].items():
+            # Native manual enum conversions since JSON natively casts strings
+            task_data["priority"] = TaskPriority(task_data["priority"])
+            task_data["status"] = TaskStatus(task_data["status"])
+            tasks[task_id] = Task(**task_data)
+            
+        events = {}
+        for evt_id, evt_data in raw_data["events"].items():
+            evt_data["severity"] = EventSeverity(evt_data["severity"])
+            events[evt_id] = Event(**evt_data)
+            
+        company_state = CompanyState(**raw_data["company_state"])
+        
+        # Override runtime max_days horizon if natively specified in JSON bounds, otherwise inherit defaults
+        self.max_days = raw_data.get("max_days", 30)
         
         self._state = StartupState(
-            team_members={},
-            tasks={},
-            company_state=dummy_company,
-            events={},
-            current_day=1,
+            team_members=team_members,
+            tasks=tasks,
+            company_state=company_state,
+            events=events,
+            current_day=0,
             max_days=self.max_days,
             random_seed=seed
         )
         
+        # Obliterate operational history telemetry
         self.history = []
         
         return self._get_observation()
@@ -67,7 +107,7 @@ class FounderSimEnv:
             - info (dict) holding structural metadata tracking 
         """
         if not self._state:
-            raise RuntimeError("Environment step() invoked iteratively before executing reset().")
+            raise RuntimeError("Environment step() invoked iteratively before executing reset(). Initialization aborted.")
             
         # Log action chronologically
         self.history.append(action)
@@ -79,7 +119,7 @@ class FounderSimEnv:
         # 3. Calculate dense operational task progression / decay.
         # === END LOGIC ===
         
-        # Advance temporal resolution
+        # Advance temporal resolution by one chronological day
         self._state.current_day += 1
         
         # Resolve simplified baseline financial drain placeholder
@@ -87,7 +127,7 @@ class FounderSimEnv:
         
         # Establish binary terminal boundaries determining Episode completion
         done = False
-        if self._state.current_day > self._state.max_days:
+        if self._state.current_day >= self._state.max_days:
             done = True
         elif self._state.company_state.budget <= 0:
             done = True  # Hard bankruptcy termination condition
