@@ -131,7 +131,7 @@ def apply_event_effects(state: StartupState, event: Event, id_gen: Callable[[str
     cs.budget -= impact.get("budget_loss", 0)
 
     # Revenue loss
-    cs.revenue = max(0.0, cs.revenue - impact.get("revenue_loss", 0))
+    cs.daily_revenue = max(0.0, cs.daily_revenue - impact.get("revenue_loss", 0))
 
     # Growth rate penalty
     cs.growth_rate = max(0.0, cs.growth_rate - impact.get("growth_penalty", 0))

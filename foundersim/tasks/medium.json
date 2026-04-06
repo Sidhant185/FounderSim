@@ -6,45 +6,53 @@
       "id": "emp_01",
       "name": "Alice Chen",
       "role": "developer",
-      "skill_level": 85,
-      "work_speed": 1.2,
-      "reliability": 0.95,
+      "skill": 70,
+      "capacity": 60,
+      "current_load": 0,
+      "reliability": 0.9,
+      "health": 0.95,
+      "mental_state": 0.9,
       "personality_traits": ["Perfectionist"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     },
     "emp_02": {
       "id": "emp_02",
       "name": "Bob Rivera",
       "role": "designer",
-      "skill_level": 70,
-      "work_speed": 0.9,
+      "skill": 55,
+      "capacity": 50,
+      "current_load": 0,
       "reliability": 0.8,
+      "health": 1.0,
+      "mental_state": 0.85,
       "personality_traits": ["Slow but Accurate"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     },
     "emp_03": {
       "id": "emp_03",
       "name": "Carol Zhang",
       "role": "marketer",
-      "skill_level": 65,
-      "work_speed": 1.3,
-      "reliability": 0.7,
+      "skill": 50,
+      "capacity": 50,
+      "current_load": 0,
+      "reliability": 0.75,
+      "health": 1.0,
+      "mental_state": 0.9,
       "personality_traits": ["Aggressive"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     },
     "emp_04": {
       "id": "emp_04",
       "name": "Dan Okafor",
       "role": "salesperson",
-      "skill_level": 75,
-      "work_speed": 1.0,
+      "skill": 60,
+      "capacity": 55,
+      "current_load": 0,
       "reliability": 0.85,
+      "health": 1.0,
+      "mental_state": 0.9,
       "personality_traits": ["Charming"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     }
   },
   "tasks": {
@@ -52,83 +60,91 @@
       "id": "task_01",
       "name": "Ship Core Product Features",
       "priority": "critical",
-      "deadline": 20,
+      "deadline": 25,
       "dependencies": [],
       "impact": {"product_progress": 25.0, "users": 500},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 120,
+      "progress_points": 0.0
     },
     "task_02": {
       "id": "task_02",
       "name": "Fix Critical Login Bug",
       "priority": "critical",
-      "deadline": 10,
+      "deadline": 12,
       "dependencies": [],
       "impact": {"product_progress": 5.0, "customer_satisfaction": 0.1},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 50,
+      "progress_points": 0.0
     },
     "task_03": {
       "id": "task_03",
       "name": "Build Payment Integration",
       "priority": "high",
-      "deadline": 35,
+      "deadline": 40,
       "dependencies": ["task_01"],
-      "impact": {"product_progress": 15.0, "revenue": 8000, "users": 800},
+      "impact": {"product_progress": 15.0, "revenue": 2000, "users": 800},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 140,
+      "progress_points": 0.0
     },
     "task_04": {
       "id": "task_04",
       "name": "Launch Content Marketing",
       "priority": "medium",
-      "deadline": 45,
+      "deadline": 50,
       "dependencies": ["task_01"],
-      "impact": {"users": 2000, "revenue": 3000},
+      "impact": {"users": 2000, "revenue": 500, "growth_rate": 0.015},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 80,
+      "progress_points": 0.0
     },
     "task_05": {
       "id": "task_05",
       "name": "Scale Infrastructure",
       "priority": "high",
-      "deadline": 60,
+      "deadline": 70,
       "dependencies": ["task_03"],
       "impact": {"product_progress": 10.0, "users": 1500},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 130,
+      "progress_points": 0.0
     },
     "task_06": {
       "id": "task_06",
       "name": "Enterprise Sales Outreach",
       "priority": "medium",
-      "deadline": 80,
+      "deadline": 90,
       "dependencies": ["task_03", "task_04"],
-      "impact": {"revenue": 15000, "users": 3000},
+      "impact": {"revenue": 5000, "users": 3000},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 100,
+      "progress_points": 0.0
     },
     "task_07": {
       "id": "task_07",
       "name": "Build Analytics Dashboard",
       "priority": "medium",
-      "deadline": 90,
+      "deadline": 100,
       "dependencies": ["task_05"],
       "impact": {"product_progress": 10.0, "customer_satisfaction": 0.1},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 110,
+      "progress_points": 0.0
     }
   },
   "company_state": {
     "budget": 150000.0,
     "burn_rate": 1500.0,
-    "revenue": 500.0,
+    "daily_revenue": 50.0,
+    "total_revenue": 0.0,
     "product_progress": 10.0,
-    "customer_satisfaction": 0.75,
+    "customer_satisfaction": 0.7,
     "team_morale": 0.8,
     "valuation": 1000000.0,
     "users": 200,
-    "growth_rate": 0.01
+    "growth_rate": 0.005
   },
   "events": {
     "evt_01": {

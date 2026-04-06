@@ -6,34 +6,40 @@
       "id": "emp_01",
       "name": "Alice Chen",
       "role": "developer",
-      "skill_level": 80,
-      "work_speed": 1.0,
+      "skill": 65,
+      "capacity": 60,
+      "current_load": 0,
       "reliability": 0.9,
+      "health": 1.0,
+      "mental_state": 1.0,
       "personality_traits": ["Reliable", "Steady"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     },
     "emp_02": {
       "id": "emp_02",
       "name": "Bob Rivera",
       "role": "designer",
-      "skill_level": 75,
-      "work_speed": 1.1,
+      "skill": 55,
+      "capacity": 50,
+      "current_load": 0,
       "reliability": 0.85,
+      "health": 1.0,
+      "mental_state": 1.0,
       "personality_traits": ["Creative"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     },
     "emp_03": {
       "id": "emp_03",
       "name": "Carol Zhang",
       "role": "marketer",
-      "skill_level": 70,
-      "work_speed": 1.0,
+      "skill": 50,
+      "capacity": 50,
+      "current_load": 0,
       "reliability": 0.8,
+      "health": 1.0,
+      "mental_state": 1.0,
       "personality_traits": ["Energetic"],
-      "availability": "available",
-      "current_workload": 0.0
+      "availability": "available"
     }
   },
   "tasks": {
@@ -41,57 +47,63 @@
       "id": "task_01",
       "name": "Build MVP Landing Page",
       "priority": "high",
-      "deadline": 15,
+      "deadline": 20,
       "dependencies": [],
       "impact": {"product_progress": 15.0, "users": 200},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 80,
+      "progress_points": 0.0
     },
     "task_02": {
       "id": "task_02",
       "name": "Setup Core Database",
       "priority": "high",
-      "deadline": 20,
+      "deadline": 25,
       "dependencies": [],
       "impact": {"product_progress": 20.0},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 100,
+      "progress_points": 0.0
     },
     "task_03": {
       "id": "task_03",
       "name": "Design Brand Identity",
       "priority": "medium",
-      "deadline": 25,
+      "deadline": 30,
       "dependencies": [],
       "impact": {"product_progress": 5.0, "users": 100, "customer_satisfaction": 0.05},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 60,
+      "progress_points": 0.0
     },
     "task_04": {
       "id": "task_04",
       "name": "Implement User Auth",
       "priority": "high",
-      "deadline": 30,
+      "deadline": 40,
       "dependencies": ["task_02"],
       "impact": {"product_progress": 15.0, "users": 300},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 90,
+      "progress_points": 0.0
     },
     "task_05": {
       "id": "task_05",
       "name": "Launch Social Media Campaign",
       "priority": "medium",
-      "deadline": 40,
+      "deadline": 60,
       "dependencies": ["task_01", "task_03"],
-      "impact": {"users": 1000, "revenue": 2000},
+      "impact": {"users": 1000, "revenue": 500, "growth_rate": 0.01},
       "status": "pending",
-      "assigned_to": null
+      "effort_points": 70,
+      "progress_points": 0.0
     }
   },
   "company_state": {
-    "budget": 200000.0,
-    "burn_rate": 800.0,
-    "revenue": 0.0,
+    "budget": 250000.0,
+    "burn_rate": 600.0,
+    "daily_revenue": 0.0,
+    "total_revenue": 0.0,
     "product_progress": 0.0,
     "customer_satisfaction": 0.7,
     "team_morale": 0.9,

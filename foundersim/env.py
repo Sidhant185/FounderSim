@@ -2,7 +2,7 @@ import json
 import os
 import random
 import copy
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, Tuple, List
 from foundersim.state import (
     StartupState, CompanyState, TeamMember, Task, Event,
     TaskStatus, TaskPriority, EventSeverity, StartupPhase
@@ -20,7 +20,7 @@ PHASE_THRESHOLDS = {
 }
 
 UNICORN_VALUATION = 1_000_000_000
-MAX_SAFETY_STEPS = 500  # Hard ceiling to prevent runaway dynamic episodes
+MAX_SAFETY_STEPS = 500
 
 
 class FounderSimEnv:
@@ -54,7 +54,6 @@ class FounderSimEnv:
 
     @staticmethod
     def _determine_phase(cs: CompanyState) -> StartupPhase:
-        """Determines startup phase based on valuation and users."""
         phase = StartupPhase.MVP
         for p in [StartupPhase.GROWTH, StartupPhase.SCALING, StartupPhase.HYPERGROWTH]:
             thresh = PHASE_THRESHOLDS[p]
@@ -62,42 +61,141 @@ class FounderSimEnv:
                 phase = p
         return phase
 
-    # ── Growth Economics ──
+    # ── Economics ──
 
     @staticmethod
     def _apply_daily_economics(state: StartupState):
-        """Applies organic daily user growth, revenue generation, and valuation update."""
+        """Daily revenue (flow), cash flow, and valuation update."""
         cs = state.company_state
 
-        # 1. Organic user growth: base rate * satisfaction modifier
+        # 1. Organic user growth
         if cs.users > 0 and cs.growth_rate > 0:
             new_users = int(cs.users * cs.growth_rate * cs.customer_satisfaction)
             cs.users += max(0, new_users)
 
-        # 2. Revenue scales with users and product quality
-        daily_revenue = (cs.users * 0.05) * (cs.product_progress / 100.0) * cs.customer_satisfaction
-        cs.revenue += round(daily_revenue, 2)
+        # 2. Daily revenue (recalculated, not accumulated)
+        cs.daily_revenue = round(
+            (cs.users * 0.05) * (cs.product_progress / 100.0) * cs.customer_satisfaction, 2
+        )
+        cs.total_revenue += cs.daily_revenue
 
-        # 3. Revenue offsets burn
-        cs.budget += cs.revenue
-
-        # 4. Burn rate
+        # 3. Cash flow
+        cs.budget += cs.daily_revenue
         cs.budget -= cs.burn_rate
 
-        # 5. Valuation = revenue multiple + user multiple, phase-adjusted
-        revenue_multiple = cs.revenue * 12  # Annualised revenue x1
-        user_value = cs.users * 50  # $50 per user base
-        raw_valuation = revenue_multiple + user_value
-        # Valuation only ratchets upward (down-rounds are rare in sim)
-        cs.valuation = max(cs.valuation, raw_valuation)
+        # 4. Valuation (ARR-based with growth premium)
+        arr = cs.daily_revenue * 365
+        revenue_component = arr * 8
+        user_component = cs.users * 30
+        growth_premium = cs.growth_rate * cs.valuation * 2
+        raw_val = revenue_component + user_component + growth_premium
+        cs.valuation = max(cs.valuation, raw_val)
 
-        # 6. Growth rate slowly decays without marketing/product effort
-        cs.growth_rate = max(0.0, cs.growth_rate * 0.998)
+        # 5. Growth decay
+        cs.growth_rate = max(0.0, cs.growth_rate * 0.997)
+
+    # ── Task Lifecycle ──
+
+    def _advance_tasks(self):
+        """Progress all in-progress tasks based on assigned employee output."""
+        completed_this_step = []
+
+        for tid, task in self._state.tasks.items():
+            if task.status != TaskStatus.IN_PROGRESS or not task.assigned_to:
+                continue
+            emp = self._state.team_members.get(task.assigned_to)
+            if not emp or emp.availability != "available":
+                continue
+
+            # Multi-factor output
+            load_ratio = emp.capacity / max(1, emp.current_load)
+            workload_penalty = min(1.0, load_ratio)
+            effective_output = (
+                emp.skill * emp.health * emp.mental_state
+                * workload_penalty * emp.reliability
+            )
+
+            task.progress_points += effective_output
+
+            if task.progress_points >= task.effort_points:
+                task.status = TaskStatus.COMPLETED
+                completed_this_step.append(tid)
+
+        # Apply completion effects
+        cs = self._state.company_state
+        for tid in completed_this_step:
+            task = self._state.tasks[tid]
+            cs.product_progress += task.impact.get("product_progress", 0)
+            cs.users += int(task.impact.get("users", 0))
+            cs.daily_revenue += task.impact.get("revenue", 0)
+            cs.customer_satisfaction = min(
+                1.0, cs.customer_satisfaction + task.impact.get("customer_satisfaction", 0)
+            )
+            cs.growth_rate += task.impact.get("growth_rate", 0)
+
+            # Free employee load
+            if task.assigned_to and task.assigned_to in self._state.team_members:
+                emp = self._state.team_members[task.assigned_to]
+                emp.current_load = max(0, emp.current_load - task.effort_points)
+            task.assigned_to = None
+
+        # Unlock blocked tasks whose dependencies are now met
+        for task in self._state.tasks.values():
+            if task.status == TaskStatus.BLOCKED:
+                if not task.dependencies or all(
+                    self._state.tasks.get(d) and self._state.tasks[d].status == TaskStatus.COMPLETED
+                    for d in task.dependencies
+                ):
+                    task.status = TaskStatus.PENDING
+
+    # ── Employee Physics ──
+
+    def _update_employee_physics(self):
+        """Daily health/mental_state updates based on workload."""
+        for emp in self._state.team_members.values():
+            if emp.availability == "burned_out":
+                emp.health = min(1.0, emp.health + 0.02)
+                emp.mental_state = min(1.0, emp.mental_state + 0.03)
+                if emp.health >= 0.5 and emp.mental_state >= 0.5:
+                    emp.availability = "available"
+                continue
+
+            if emp.availability == "unavailable":
+                emp.health = min(1.0, emp.health + 0.05)
+                if emp.health >= 0.7:
+                    emp.availability = "available"
+                continue
+
+            # Active employee
+            if emp.current_load > emp.capacity:
+                overload_ratio = emp.current_load / max(1, emp.capacity)
+                emp.health = max(0.0, emp.health - 0.02 * overload_ratio)
+                emp.mental_state = max(0.0, emp.mental_state - 0.03 * overload_ratio)
+            else:
+                emp.health = min(1.0, emp.health + 0.01)
+                emp.mental_state = min(1.0, emp.mental_state + 0.02)
+
+            # Burnout collapse
+            if emp.health < 0.15 or emp.mental_state < 0.1:
+                emp.availability = "burned_out"
+                for task in self._state.tasks.values():
+                    if task.assigned_to == emp.id:
+                        task.assigned_to = None
+                        task.status = TaskStatus.PENDING
+                        emp.current_load = max(0, emp.current_load - task.effort_points)
+
+        # Aggregate morale impact from team health
+        healths = [e.health for e in self._state.team_members.values()]
+        if healths:
+            avg_health = sum(healths) / len(healths)
+            if avg_health < 0.5:
+                self._state.company_state.team_morale = max(
+                    0.0, self._state.company_state.team_morale - 0.01
+                )
 
     # ── Core Interface ──
 
     def reset(self, task_name: str = "easy", seed: int = 42, mode: str = None) -> Dict[str, Any]:
-        """Initialises environment from a task JSON config."""
         random.seed(seed)
         raw = copy.deepcopy(self._parse_task_config(task_name))
 
@@ -134,7 +232,6 @@ class FounderSimEnv:
         return self._get_observation()
 
     def step(self, action: Action) -> Tuple[Dict[str, Any], float, bool, Dict[str, Any]]:
-        """Executes one simulation day."""
         if not self._state:
             raise RuntimeError("Call reset() before step().")
 
@@ -150,19 +247,25 @@ class FounderSimEnv:
         # 2. Agent action
         self._state = apply_action_effects(self._state, action, id_gen=self._next_id)
 
-        # 3. Daily economics (growth, revenue, valuation, burn)
+        # 3. Task lifecycle (progress + completion)
+        self._advance_tasks()
+
+        # 4. Daily economics
         self._apply_daily_economics(self._state)
 
-        # 4. Advance time
+        # 5. Employee physics (health/mental degradation or recovery)
+        self._update_employee_physics()
+
+        # 6. Advance time
         self._state.current_day += 1
 
-        # 5. Update phase
+        # 7. Update phase
         self._state.current_phase = self._determine_phase(self._state.company_state)
 
-        # 6. Reward
+        # 8. Reward
         reward = calculate_step_reward(prev_state, self._state)
 
-        # 7. Terminal conditions
+        # 9. Terminal conditions
         done = False
         status = "running"
         cs = self._state.company_state
@@ -197,31 +300,49 @@ class FounderSimEnv:
         if not self._state:
             return {}
         cs = self._state.company_state
-        days_left = self._state.max_days - self._state.current_day if self._state.mode == "fixed" else "∞"
+        days_left = self._state.max_days - self._state.current_day if self._state.mode == "fixed" else "unlimited"
+
         return {
-            "day_metrics": {
-                "day": self._state.current_day,
-                "days_remaining": days_left,
-                "phase": self._state.current_phase.value,
+            "day": self._state.current_day,
+            "days_remaining": days_left,
+            "phase": self._state.current_phase.value,
+            "budget": round(cs.budget, 2),
+            "burn_rate": round(cs.burn_rate, 2),
+            "daily_revenue": round(cs.daily_revenue, 2),
+            "valuation": round(cs.valuation, 2),
+            "users": cs.users,
+            "growth_rate": round(cs.growth_rate, 4),
+            "product_progress": round(cs.product_progress, 2),
+            "customer_satisfaction": round(cs.customer_satisfaction, 2),
+            "team_morale": round(cs.team_morale, 2),
+            "team": {
+                eid: {
+                    "name": emp.name,
+                    "role": emp.role,
+                    "skill": emp.skill,
+                    "capacity": emp.capacity,
+                    "current_load": emp.current_load,
+                    "health": round(emp.health, 2),
+                    "mental_state": round(emp.mental_state, 2),
+                    "availability": emp.availability,
+                }
+                for eid, emp in self._state.team_members.items()
             },
-            "financial_metrics": {
-                "budget": round(cs.budget, 2),
-                "burn_rate": round(cs.burn_rate, 2),
-                "revenue": round(cs.revenue, 2),
-                "valuation": round(cs.valuation, 2),
-            },
-            "growth_metrics": {
-                "users": cs.users,
-                "growth_rate": round(cs.growth_rate, 4),
-            },
-            "health_metrics": {
-                "product_progress": round(cs.product_progress, 2),
-                "customer_satisfaction": round(cs.customer_satisfaction, 2),
-                "team_morale": round(cs.team_morale, 2),
-            },
-            "operational_status": {
-                "team_count": len(self._state.team_members),
-                "active_tasks": len(self._state.tasks),
-                "active_crises": len(self._state.events),
+            "tasks": {
+                tid: {
+                    "name": task.name,
+                    "priority": task.priority.value,
+                    "status": task.status.value,
+                    "effort": task.effort_points,
+                    "progress": round(task.progress_points, 1),
+                    "deadline": task.deadline,
+                    "assigned_to": task.assigned_to,
+                    "dependencies": task.dependencies,
+                    "deps_met": all(
+                        self._state.tasks.get(d) and self._state.tasks[d].status == TaskStatus.COMPLETED
+                        for d in task.dependencies
+                    ) if task.dependencies else True,
+                }
+                for tid, task in self._state.tasks.items()
             },
         }

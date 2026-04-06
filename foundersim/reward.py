@@ -1,5 +1,4 @@
-from typing import Callable
-from typing import Dict, Any
+from typing import Callable, Dict, Any
 
 from foundersim.state import StartupState, TeamMember, TaskStatus
 from foundersim.action import Action, ActionType
@@ -21,60 +20,75 @@ def apply_action_effects(state: StartupState, action: Action, id_gen: Callable[[
             task = state.tasks[task_id]
             emp = state.team_members[emp_id]
 
-            # Check dependency resolution
+            # Validate: task must be PENDING, deps met, employee available
             deps_met = all(
                 state.tasks.get(d) and state.tasks[d].status == TaskStatus.COMPLETED
                 for d in task.dependencies
             )
-            if deps_met and emp.availability != "unavailable":
+            if (task.status == TaskStatus.PENDING
+                    and deps_met
+                    and emp.availability == "available"):
                 task.assigned_to = emp_id
                 task.status = TaskStatus.IN_PROGRESS
-                emp.current_workload += 0.25
+                emp.current_load += task.effort_points
 
-                # Immediate progress proportional to employee skill
-                progress = (emp.skill_level / 100.0) * emp.work_speed * 1.5
-                cs.product_progress += progress
-
-                # Users gained from task impact
-                cs.users += int(task.impact.get("users", 0) * 0.1)
-                cs.growth_rate += 0.002
+    elif action.action_type == ActionType.REASSIGN_TASK:
+        task_id = action.target_id
+        new_emp_id = action.secondary_id
+        if task_id in state.tasks and new_emp_id in state.team_members:
+            task = state.tasks[task_id]
+            new_emp = state.team_members[new_emp_id]
+            if task.status == TaskStatus.IN_PROGRESS and new_emp.availability == "available":
+                # Free old employee
+                if task.assigned_to and task.assigned_to in state.team_members:
+                    old_emp = state.team_members[task.assigned_to]
+                    old_emp.current_load = max(0, old_emp.current_load - task.effort_points)
+                # Assign to new
+                task.assigned_to = new_emp_id
+                new_emp.current_load += task.effort_points
 
     elif action.action_type == ActionType.HIRE_FULL_TIME:
-        new_id = id_gen("hire") if id_gen else f"hire_{state.current_day}"
-        role = action.parameters.get("role", "developer")
         cost = action.parameters.get("cost", 8000.0)
-        new_member = TeamMember(
-            id=new_id,
-            name=f"New {role.title()} ({new_id[-4:]})",
-            role=role,
-            skill_level=65,
-            work_speed=1.0,
-            reliability=0.75,
-            personality_traits=[],
-            availability="available",
-            current_workload=0.0,
-        )
-        state.team_members[new_id] = new_member
-        cs.budget -= cost
-        cs.burn_rate += 500  # Ongoing salary cost increase
-        cs.team_morale = max(0.0, cs.team_morale - 0.03)
+        if cs.budget >= cost:
+            new_id = id_gen("hire") if id_gen else f"hire_{state.current_day}"
+            role = action.parameters.get("role", "developer")
+            new_member = TeamMember(
+                id=new_id,
+                name=f"New {role.title()} ({new_id[-4:]})",
+                role=role,
+                skill=55,
+                capacity=50,
+                current_load=0,
+                reliability=0.7,
+                health=1.0,
+                mental_state=1.0,
+                personality_traits=[],
+                availability="available",
+            )
+            state.team_members[new_id] = new_member
+            cs.budget -= cost
+            cs.burn_rate += 500
+            cs.team_morale = max(0.0, cs.team_morale - 0.02)
 
     elif action.action_type == ActionType.HIRE_FREELANCER:
-        new_id = id_gen("free") if id_gen else f"free_{state.current_day}"
         cost = action.parameters.get("cost", 3000.0)
-        new_member = TeamMember(
-            id=new_id,
-            name=f"Freelancer ({new_id[-4:]})",
-            role=action.parameters.get("role", "developer"),
-            skill_level=60,
-            work_speed=1.2,
-            reliability=0.65,
-            personality_traits=["Short-term"],
-            availability="available",
-            current_workload=0.0,
-        )
-        state.team_members[new_id] = new_member
-        cs.budget -= cost
+        if cs.budget >= cost:
+            new_id = id_gen("free") if id_gen else f"free_{state.current_day}"
+            new_member = TeamMember(
+                id=new_id,
+                name=f"Freelancer ({new_id[-4:]})",
+                role=action.parameters.get("role", "developer"),
+                skill=50,
+                capacity=45,
+                current_load=0,
+                reliability=0.65,
+                health=1.0,
+                mental_state=1.0,
+                personality_traits=["Short-term"],
+                availability="available",
+            )
+            state.team_members[new_id] = new_member
+            cs.budget -= cost
 
     elif action.action_type == ActionType.FIRE_EMPLOYEE:
         emp_id = action.target_id
@@ -95,35 +109,69 @@ def apply_action_effects(state: StartupState, action: Action, id_gen: Callable[[
                 task.deadline += action.parameters.get("days", 5)
             cs.customer_satisfaction = max(0.0, cs.customer_satisfaction - 0.03)
 
+    elif action.action_type == ActionType.CHANGE_TASK_PRIORITY:
+        task_id = action.target_id
+        new_priority = action.parameters.get("priority", "medium")
+        if task_id in state.tasks:
+            from foundersim.state import TaskPriority
+            try:
+                state.tasks[task_id].priority = TaskPriority(new_priority)
+            except ValueError:
+                pass
+
     elif action.action_type == ActionType.TOGGLE_SPEED_FOCUS:
         cs.product_progress += 3.0
         cs.customer_satisfaction = max(0.0, cs.customer_satisfaction - 0.08)
         cs.team_morale = max(0.0, cs.team_morale - 0.05)
 
     elif action.action_type == ActionType.TOGGLE_REVENUE_FOCUS:
-        cs.revenue += 1000
-        cs.growth_rate += 0.005
+        cs.daily_revenue += 200
+        cs.growth_rate += 0.003
         cs.product_progress = max(0.0, cs.product_progress - 1.0)
 
     elif action.action_type == ActionType.ALLOCATE_BUDGET:
         dept = action.parameters.get("department", "engineering")
         amount = action.parameters.get("amount", 5000)
-        cs.budget -= amount
-        if dept == "marketing":
-            cs.users += int(amount * 0.1)
-            cs.growth_rate += 0.003
-        elif dept == "engineering":
-            cs.product_progress += amount * 0.001
-        elif dept == "sales":
-            cs.revenue += amount * 0.3
+        if cs.budget >= amount:
+            cs.budget -= amount
+            if dept == "marketing":
+                cs.users += int(amount * 0.08)
+                cs.growth_rate += 0.002
+            elif dept == "engineering":
+                cs.product_progress += amount * 0.001
+            elif dept == "sales":
+                cs.daily_revenue += amount * 0.15
 
     elif action.action_type == ActionType.REDISTRIBUTE_WORKLOAD:
-        members = list(state.team_members.values())
+        members = [m for m in state.team_members.values() if m.availability == "available"]
         if members:
-            avg = sum(m.current_workload for m in members) / len(members)
-            for m in members:
-                m.current_workload = avg
+            total_load = sum(m.current_load for m in members)
+            avg = total_load // len(members)
+            remainder = total_load - avg * len(members)
+            for i, m in enumerate(members):
+                m.current_load = avg + (1 if i < remainder else 0)
             cs.team_morale = min(1.0, cs.team_morale + 0.05)
+
+    elif action.action_type == ActionType.CONTROL_BURN_RATE:
+        cs.burn_rate = max(100.0, cs.burn_rate * 0.90)
+        cs.team_morale = max(0.0, cs.team_morale - 0.02)
+
+    elif action.action_type == ActionType.PAUSE_NON_CRITICAL_WORK:
+        for task in state.tasks.values():
+            if (task.status == TaskStatus.IN_PROGRESS
+                    and task.priority.value in ("low", "medium")):
+                if task.assigned_to and task.assigned_to in state.team_members:
+                    emp = state.team_members[task.assigned_to]
+                    emp.current_load = max(0, emp.current_load - task.effort_points)
+                task.assigned_to = None
+                task.status = TaskStatus.PENDING
+        cs.team_morale = min(1.0, cs.team_morale + 0.03)
+
+    elif action.action_type == ActionType.RESPOND_TO_EVENT:
+        # Boost progress on any crisis task by 20%
+        for task in state.tasks.values():
+            if task.name.startswith("[CRISIS]") and task.status == TaskStatus.IN_PROGRESS:
+                task.progress_points += task.effort_points * 0.2
 
     return state
 
@@ -140,9 +188,9 @@ def calculate_step_reward(prev_state: StartupState, new_state: StartupState) -> 
         reward += min(0.2, progress_d * 0.03)
 
     # Revenue delta
-    revenue_d = new_cs.revenue - prev_cs.revenue
+    revenue_d = new_cs.daily_revenue - prev_cs.daily_revenue
     if revenue_d > 0:
-        reward += min(0.2, (revenue_d / 5000.0) * 0.1)
+        reward += min(0.2, (revenue_d / 2000.0) * 0.1)
 
     # User growth delta
     user_d = new_cs.users - prev_cs.users
@@ -162,12 +210,13 @@ def calculate_step_reward(prev_state: StartupState, new_state: StartupState) -> 
     morale_d = new_cs.team_morale - prev_cs.team_morale
     reward += morale_d * 0.2
 
-    # Task completion rewards
+    # Task completion rewards (priority-scaled)
+    priority_bonus = {"critical": 0.4, "high": 0.3, "medium": 0.2, "low": 0.1}
     for tid, task in new_state.tasks.items():
         if task.status == TaskStatus.COMPLETED:
             prev_task = prev_state.tasks.get(tid)
             if prev_task and prev_task.status != TaskStatus.COMPLETED:
-                reward += 0.3  # Big bonus for completing a task
+                reward += priority_bonus.get(task.priority.value, 0.15)
 
     # Missed deadline penalties
     for task in new_state.tasks.values():
@@ -177,7 +226,7 @@ def calculate_step_reward(prev_state: StartupState, new_state: StartupState) -> 
 
     # Overload penalties
     for emp in new_state.team_members.values():
-        if emp.current_workload > 1.0:
+        if emp.current_load > emp.capacity * 1.2:
             reward -= 0.03
 
     # Bankruptcy
